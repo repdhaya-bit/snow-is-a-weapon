@@ -1,99 +1,140 @@
-html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%;
-    background: linear-gradient(to bottom, #050510 0%, #1a1a2e 100%);
-    overflow: hidden;
-    font-family: 'Hiragino Kaku Gothic ProN', sans-serif;
+let snowScore = 0;
+const MAX_SCORE = 100;
+let hour = 6;
+let min = 0;
+let gameActive = true;
+
+// DOM要素の取得
+const clockEl = document.getElementById('clock');
+const gaugeEl = document.getElementById('gauge');
+const groundSnowEl = document.getElementById('ground-snow');
+const s1 = document.getElementById('s1');
+const s2 = document.getElementById('s2');
+const s3 = document.getElementById('s3');
+const mailEl = document.getElementById('mail');
+const mTitle = document.getElementById('m-title');
+const mBody = document.getElementById('m-body');
+const overlay = document.getElementById('overlay');
+const resMsg = document.getElementById('res-msg');
+
+// タップ・クリック時の処理
+function handleTap(e) {
+    if (!gameActive) return;
+
+    // 1タップの増加量（ご要望の1.0）
+    snowScore = Math.min(snowScore + 1.0, MAX_SCORE);
+    updateVisuals();
+
+    // 吹雪エフェクトを発生させる
+    for (let i = 0; i < 8; i++) {
+        createSnowflakeEffect();
+    }
 }
 
-#game-container {
-    width: 100%; height: 100%; position: relative; cursor: pointer;
+// イベントリスナーの登録
+window.addEventListener('mousedown', handleTap);
+window.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    handleTap();
+}, { passive: false });
+
+// 雪の粒アニメーション
+function createSnowflakeEffect() {
+    const p = document.createElement('div');
+    p.className = 'snowflake-particle';
+    const startX = Math.random() * window.innerWidth;
+    p.style.left = startX + 'px';
+    p.style.top = '-10px';
+    p.style.width = p.style.height = (Math.random() * 4 + 2) + 'px';
+    p.style.opacity = Math.random();
+    document.body.appendChild(p);
+
+    let curY = -10;
+    let curX = startX;
+    const wind = Math.random() * 2 - 1;
+
+    const fall = setInterval(() => {
+        curY += 6;
+        curX += wind;
+        p.style.top = curY + 'px';
+        p.style.left = curX + 'px';
+
+        if (curY > window.innerHeight) {
+            clearInterval(fall);
+            p.remove();
+        }
+    }, 20);
 }
 
-/* UI */
-#ui {
-    position: absolute; top: 20px; left: 20px; color: white; z-index: 1000;
-    pointer-events: none;
-}
-#clock { font-size: 32px; font-weight: bold; letter-spacing: 2px; }
-#gauge-container {
-    width: 220px; height: 14px; background: rgba(255,255,255,0.1);
-    border: 2px solid white; margin-top: 10px; border-radius: 10px; overflow: hidden;
-}
-#gauge { width: 0%; height: 100%; background: #fff; box-shadow: 0 0 10px #fff; transition: 0.1s; }
-.hint { font-size: 12px; margin-top: 8px; opacity: 0.8; }
+// 放置すると雪が溶ける処理
+setInterval(() => {
+    if (gameActive && snowScore > 0) {
+        snowScore -= 0.3; // 溶けるスピード
+        updateVisuals();
+    }
+}, 100);
 
-/* ステージと建物 */
-.stage {
-    position: absolute; bottom: 40px; width: 100%; height: 400px;
-    display: flex; justify-content: space-around; align-items: flex-end;
-    z-index: 10;
-}
-.building { position: relative; background: #333; box-shadow: inset -10px 0 20px rgba(0,0,0,0.3); }
-.windows { display: grid; padding: 40px 10px 10px; gap: 10px; }
-.win { height: 15px; background: #fff176; opacity: 0.3; border-radius: 2px; }
+// 時計の進行（1秒で1分）
+const timerInterval = setInterval(() => {
+    if (!gameActive) return;
+    min++;
+    if (min >= 60) {
+        hour++;
+        min = 0;
+    }
+    const displayMin = min < 10 ? '0' + min : min;
+    clockEl.innerText = `0${hour}:${displayMin}`;
 
-/* 各建物の詳細 */
-.school { width: 350px; height: 200px; background: #607d8b; }
-.school-tag {
-    position: absolute; top: 10px; width: 100%; text-align: center;
-    color: #fff; font-weight: bold; font-size: 18px; text-shadow: 1px 1px 2px #000;
-}
-.school .windows { grid-template-columns: repeat(6, 1fr); }
+    if (hour >= 7) {
+        endGame(false);
+    }
+}, 1000);
 
-.office { width: 90px; height: 320px; background: #263238; }
-.office .windows { grid-template-columns: repeat(2, 1fr); gap: 15px; }
+// 画面表示の更新
+function updateVisuals() {
+    const p = (snowScore / MAX_SCORE) * 100;
+    gaugeEl.style.width = p + "%";
 
-.house { width: 120px; height: 100px; background: #795548; }
-.roof {
-    position: absolute; top: -50px; left: 0; width: 120px; height: 50px;
-    background: #5d4037; clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
-}
-.house-windows { padding-top: 20px; grid-template-columns: repeat(2, 1fr); }
-.door { width: 25px; height: 35px; background: #3e2723; position: absolute; bottom: 0; left: 20px; }
+    // 地面の雪の高さ
+    groundSnowEl.style.height = (snowScore * 0.9) + "px";
 
-/* 雪の積雪表現 */
-.roof-snow {
-    position: absolute; bottom: 0; left: 0; width: 100%; background: #fff;
-    height: 0%; transition: 0.3s;
-}
-.flat-roof-snow {
-    position: absolute; bottom: 100%; left: 0; width: 100%;
-    background: #fff; height: 0px; transition: 0.3s; border-radius: 5px 5px 0 0;
-}
-#ground-base {
-    position: absolute; bottom: 0; width: 100%; height: 40px; background: #3e2723; z-index: 5;
-}
-#ground-snow {
-    position: absolute; bottom: 0; width: 100%; background: #fff;
-    height: 0px; z-index: 100; transition: 0.3s;
-    box-shadow: 0 -8px 20px rgba(255,255,255,0.4);
+    // 建物の上の雪
+    s1.style.height = (snowScore * 0.4) + "px";
+    s2.style.height = (snowScore * 0.4) + "px";
+    s3.style.height = p + "%";
+
+    // 目標達成判定
+    if (snowScore >= MAX_SCORE) {
+        endGame(true);
+    }
 }
 
-/* 通知・リザルト */
-#mail {
-    position: absolute; top: -150px; left: 50%; transform: translateX(-50%);
-    width: 90%; max-width: 420px; background: #fff; padding: 15px;
-    border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.6);
-    display: flex; align-items: center; z-index: 2000;
-    transition: 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-#mail.active { top: 20px; }
-.mail-icon { font-size: 35px; margin-right: 15px; }
-.mail-content b { display: block; font-size: 16px; color: #333; }
-.mail-content p { margin: 5px 0 0; font-size: 14px; color: #444; line-height: 1.4; }
+// ゲーム終了処理
+function endGame(isWin) {
+    gameActive = false;
+    clearInterval(timerInterval);
 
-#overlay {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.85);
-    display: none; flex-direction: column; justify-content: center; align-items: center;
-    color: white; z-index: 3000; text-align: center;
-}
-button {
-    padding: 12px 30px; font-size: 18px; border-radius: 30px; border: none;
-    background: #fff; color: #333; cursor: pointer; font-weight: bold; margin-top: 20px;
+    if (isWin) {
+        mTitle.innerText = "【臨時休校】松江工業高校";
+        mBody.innerText = "警報級の積雪が確認されたため、本日は全校臨時休校とします。外出は控えてください。";
+        mailEl.classList.add('active');
+        setTimeout(() => showFinalScreen("成功！今日は休みになりました！"), 3500);
+    } else {
+        mTitle.innerText = "【通常登校】松江工業高校";
+        mBody.innerText = "積雪が基準に達しなかったため、本日は通常通り授業を行います。気をつけて登校してください。";
+        mailEl.classList.add('active');
+        setTimeout(() => showFinalScreen("タイムアップ。学校に行く準備をしましょう。"), 3500);
+    }
 }
 
-/* 降る雪の粒 */
-.snowflake-particle {
-    position: absolute; background: white; border-radius: 50%;
-    pointer-events: none; z-index: 150;
+function showFinalScreen(text) {
+    resMsg.innerText = text;
+    overlay.style.display = 'flex';
 }
+
+// 環境演出：常に少しだけ雪を降らせる
+setInterval(() => {
+    if (gameActive && Math.random() > 0.8) {
+        createSnowflakeEffect();
+    }
+}, 200);
